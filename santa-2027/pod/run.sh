@@ -14,8 +14,11 @@ CAP=${CAP_SECONDS:-10800}
 if [ -f /workspace/out/santa-2027.mp4 ]; then echo "MP4 already built"; else
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq && apt-get install -y -qq ffmpeg libxrender1 libxi6 libxkbcommon0 libsm6 libgl1 libxxf86vm1 libxfixes3 libegl1 >/dev/null
-  PY=$(command -v python3.11 || command -v python3)
-  $PY -m pip install -q bpy==5.0.1 || { stop_pod "pip install failed"; exit 1; }
+  # bpy 5.0.1 needs Python 3.11 exactly: make a 3.11 venv with uv
+  python3 -m pip install -q uv 2>/dev/null || python3 -m pip install -q --break-system-packages uv
+  python3 -m uv venv -q -p 3.11 /workspace/venv && python3 -m uv pip install -q -p /workspace/venv/bin/python bpy==5.0.1 \
+    || { stop_pod "bpy install failed"; exit 1; }
+  PY=/workspace/venv/bin/python
   nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
   cd "$(dirname "$0")/../blender"
   $PY render_hd.py; rc=$?
